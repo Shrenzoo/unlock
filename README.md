@@ -422,6 +422,8 @@ Paid tests never run by accident: they need both a key and `RUN_META_LIVE_TESTS=
 
 ## 12 · Reproducibility
 
+**FRONTIER//26 update (December 6, 2026).** UNLOCK's CAD engine, gallery and recorded runs predate the challenge. For this event the maintainer asked OpenAI Codex to extend the offline documentation checker. It now compares each file in the [frozen integration evidence manifest](backend/evidence/meta/SHA256.json) with its recorded SHA-256 digest and reports missing or changed files. Run `python3 docs/check_docs.py` from the repository root. This checks the recorded bytes against the manifest without rerunning the CAD analysis or model.
+
 Everything below runs from the repository root, and needs nothing except [`jq`](https://jqlang.org/). No key, no network.
 
 **The live outcome, and what the model's claim is worth:**

@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Check the README and docs: links, anchors, line references, alt text, assets, secrets.
+"""Check documentation, assets, secrets, and frozen evidence checksums.
 
 usage (from the repository root, standard library only):
   python3 docs/check_docs.py            # local checks
   python3 docs/check_docs.py --external # also fetch external links
 """
 
+import hashlib
+import json
 import re
 import subprocess
 import sys
@@ -133,6 +135,33 @@ def check_secrets():
     return problems
 
 
+def check_evidence(manifest):
+    try:
+        checksums = json.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        return [f"{manifest}: cannot read evidence checksums ({error})"]
+    if not isinstance(checksums, dict) or not checksums:
+        return [f"{manifest}: expected a nonempty map of evidence checksums"]
+
+    problems = []
+    for name, expected in sorted(checksums.items()):
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name) or name == manifest.name:
+            problems.append(f"{manifest}: invalid evidence filename {name!r}")
+            continue
+        if not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected):
+            problems.append(f"{name}: invalid recorded SHA-256 checksum")
+            continue
+        artifact = manifest.with_name(name)
+        try:
+            actual = hashlib.sha256(artifact.read_bytes()).hexdigest()
+        except OSError as error:
+            problems.append(f"{name}: cannot read evidence file ({error})")
+            continue
+        if actual != expected:
+            problems.append(f"{name}: SHA-256 differs from the evidence manifest")
+    return problems
+
+
 def check_external(urls):
     problems = []
     for url in sorted(urls):
@@ -152,6 +181,8 @@ def main():
     print("assets")
     problems += check_assets()
     problems += check_secrets()
+    print("frozen integration evidence")
+    problems += check_evidence(ROOT / "backend/evidence/meta/SHA256.json")
     if "--external" in sys.argv:
         print("external links")
         problems += check_external(external)
